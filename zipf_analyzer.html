@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zipf Residual Analyzer & Profile System</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        h2 {
+            color: #555;
+            border-bottom: 2px solid #ddd;
+            padding-bottom: 8px;
+            margin-top: 30px;
+        }
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #ddd;
+        }
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 4px 4px 0 0;
+            font-size: 14px;
+        }
+        .tab.active {
+            background: #4CAF50;
+            color: white;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        textarea {
+            width: 100%;
+            min-height: 200px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 14px;
+            margin: 10px 0;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        button.secondary {
+            background: #2196F3;
+        }
+        button.secondary:hover {
+            background: #1976D2;
+        }
+        button.danger {
+            background: #f44336;
+        }
+        button.danger:hover {
+            background: #d32f2f;
+        }
+        .results {
+            margin-top: 20px;
+            display: none;
+        }
+        .stats-box {
+            background: #f9f9f9;
+            padding: 15px;
+            border-left: 4px solid #4CAF50;
+            margin: 15px 0;
+        }
+        .stats-box h3 {
+            margin-top: 0;
+            color: #333;
+        }
+        .sub-profile-box {
+            background: #f0f7ff;
+            padding: 15px;
+            border-left: 4px solid #2196F3;
+            margin: 10px 0;
+        }
+        .similarity-score {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4CAF50;
+            margin: 10px 0;
+        }
+        .similarity-low {
+            color: #f44336;
+        }
+        .similarity-medium {
+            color: #ff9800;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #4CAF50;
+            color: white;
+            font-weight: bold;
+        }
+        tr:hover {
+            background: #f5f5f5;
+        }
+        .file-input {
+            margin: 15px 0;
+        }
+        .error {
+            color: #d32f2f;
+            padding: 10px;
+            background: #ffebee;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .success {
+            color: #2e7d32;
+            padding: 10px;
+            background: #e8f5e9;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .profile-info {
+            background: #e3f2fd;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Zipf Residual Analyzer & Profile System</h1>
+        <p>Analyze text to detect deviations from Zipf's Law and create author profiles for comparison.</p>
+        
+        <div class="tabs">
+            <button class="tab active" data-tab="analyze">Basic Analysis</button>
+            <button class="tab" data-tab="baseline">Create Baseline Profile</button>
+            <button class="tab" data-tab="test">Test Profile</button>
+            <button class="tab" data-tab="compare">Compare Profiles</button>
+        </div>
+        
+        <!-- Basic Analysis Tab -->
+        <div id="analyzeTab" class="tab-content active">
+        <div class="file-input">
+            <label for="fileUpload"><strong>Upload Text File:</strong></label><br>
+            <input type="file" id="fileUpload" accept=".txt">
+        </div>
+        
+        <div>
+            <label for="textInput"><strong>Or Paste Text Here:</strong></label>
+            <textarea id="textInput" placeholder="Paste your text here..."></textarea>
+        </div>
+        
+            <button id="analyzeBtn">Analyze Text</button>
+            <button id="downloadBtn" disabled>Download CSV</button>
+            <button id="clearBtn">Clear</button>
+        
+        <div id="error" class="error" style="display:none;"></div>
+        
+        <div id="results" class="results">
+            <div class="stats-box">
+                <h3>Summary Statistics</h3>
+                <div id="stats"></div>
+            </div>
+            
+            <div class="stats-box">
+                <h3>Top 20 Words</h3>
+                <div id="topWords"></div>
+            </div>
+            
+            <div class="stats-box">
+                <h3>Full Results (Showing first 100 words)</h3>
+                <div id="tableContainer"></div>
+            </div>
+        </div>
+    </div>
+
+        <!-- Baseline Profile Tab -->
+        <div id="baselineTab" class="tab-content">
+            <h2>Create Baseline Profile</h2>
+            <p>Add one or more texts to build a baseline profile. Profiles reset on page refresh.</p>
+            
+            <div class="file-input">
+                <label for="baselineFileUpload"><strong>Upload Text File:</strong></label><br>
+                <input type="file" id="baselineFileUpload" accept=".txt">
+            </div>
+            
+            <div>
+                <label for="baselineTextInput"><strong>Or Paste Text Here:</strong></label>
+                <textarea id="baselineTextInput" placeholder="Paste text to add to baseline profile..."></textarea>
+            </div>
+            
+            <button id="addBaselineBtn" class="secondary">Add Text to Baseline</button>
+            <button id="createBaselineBtn" disabled>Create Baseline Profile</button>
+            <button id="clearBaselineBtn" class="danger">Clear Baseline Texts</button>
+            
+            <div id="baselineError" class="error" style="display:none;"></div>
+            <div id="baselineSuccess" class="success" style="display:none;"></div>
+            
+            <div id="baselineTexts" style="margin-top: 20px;">
+                <h3 id="baselineTextsHeader">Baseline Texts (0)</h3>
+                <div id="baselineTextList"></div>
+            </div>
+            
+            <div id="baselineProfileInfo" class="profile-info" style="display:none;">
+                <h3>Baseline Profile Created</h3>
+                <div id="baselineProfileDetails"></div>
+            </div>
+        </div>
+        
+        <!-- Test Profile Tab -->
+        <div id="testTab" class="tab-content">
+            <h2>Create Test Profile</h2>
+            <p>Create a profile from text you want to compare against the baseline.</p>
+            
+            <div class="file-input">
+                <label for="testFileUpload"><strong>Upload Text File:</strong></label><br>
+                <input type="file" id="testFileUpload" accept=".txt">
+            </div>
+            
+            <div>
+                <label for="testTextInput"><strong>Or Paste Text Here:</strong></label>
+                <textarea id="testTextInput" placeholder="Paste text to create test profile..."></textarea>
+            </div>
+            
+            <button id="createTestBtn" class="secondary">Create Test Profile</button>
+            <button id="clearTestBtn">Clear</button>
+            
+            <div id="testError" class="error" style="display:none;"></div>
+            
+            <div id="testProfileInfo" class="profile-info" style="display:none;">
+                <h3>Test Profile Created</h3>
+                <div id="testProfileDetails"></div>
+            </div>
+        </div>
+        
+        <!-- Compare Profiles Tab -->
+        <div id="compareTab" class="tab-content">
+            <h2>Compare Profiles</h2>
+            <p>Compare the test profile against the baseline profile.</p>
+            
+            <button id="compareBtn" disabled>Compare Profiles</button>
+            
+            <div id="compareError" class="error" style="display:none;"></div>
+            
+            <div id="comparisonResults" style="display:none;">
+                <div class="stats-box">
+                    <h3>Overall Similarity</h3>
+                    <div id="overallSimilarity" class="similarity-score"></div>
+                    <div id="interpretation"></div>
+                </div>
+                
+                <h3>Sub-Profile Comparisons</h3>
+                <div class="comparison-grid" id="subProfileComparisons"></div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { tokenize, countFrequencies, fitZipf, calculateResiduals, calculateStats } from './ZipfAnalyzer.js';
+        import { createTextProfile, createTextProfiles, createAggregateProfile, compareProfiles, generateRandomWordSet } from './ZipfProfile.js';
+
+        let analysisResults = null;
+        let baselineTexts = [];
+        let baselineProfile = null;
+        let testProfile = null;
+        let randomWordSet = null;
+
+        // Wait for DOM to be ready
+        document.addEventListener('DOMContentLoaded', function() {
+            // Tab switching
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabName = tab.dataset.tab;
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                    tab.classList.add('active');
+                    document.getElementById(tabName + 'Tab').classList.add('active');
+                });
+            });
+
+            // File upload handlers
+        document.getElementById('fileUpload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('textInput').value = e.target.result;
+                };
+                reader.readAsText(file);
+            }
+        });
+
+            document.getElementById('baselineFileUpload').addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        document.getElementById('baselineTextInput').value = e.target.result;
+                    };
+                    reader.readAsText(file);
+                }
+            });
+
+            document.getElementById('testFileUpload').addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        document.getElementById('testTextInput').value = e.target.result;
+                    };
+                    reader.readAsText(file);
+                }
+            });
+
+            // Button event listeners
+            document.getElementById('analyzeBtn').addEventListener('click', analyzeText);
+            document.getElementById('downloadBtn').addEventListener('click', downloadCSV);
+            document.getElementById('clearBtn').addEventListener('click', clearAll);
+            
+            document.getElementById('addBaselineBtn').addEventListener('click', addBaselineText);
+            document.getElementById('createBaselineBtn').addEventListener('click', createBaseline);
+            document.getElementById('clearBaselineBtn').addEventListener('click', clearBaseline);
+            
+            document.getElementById('createTestBtn').addEventListener('click', createTest);
+            document.getElementById('clearTestBtn').addEventListener('click', clearTest);
+            
+            document.getElementById('compareBtn').addEventListener('click', compareProfilesHandler);
+            
+            updateBaselineTextList();
+            updateCompareButton();
+        });
+
+        function analyzeText() {
+            const text = document.getElementById('textInput').value;
+            const errorDiv = document.getElementById('error');
+            
+            if (!text.trim()) {
+                errorDiv.textContent = 'Please enter or upload some text first.';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            errorDiv.style.display = 'none';
+            
+            try {
+                // Tokenize
+                const words = tokenize(text);
+                if (words.length < 50) {
+                    errorDiv.textContent = 'Text is too short. Please provide at least 50 words.';
+                    errorDiv.style.display = 'block';
+                    return;
+                }
+                
+                // Count frequencies
+                const rankedWords = countFrequencies(words);
+                
+                // Fit Zipf's Law
+                const params = fitZipf(rankedWords);
+                
+                // Calculate residuals
+                const results = calculateResiduals(rankedWords, params);
+                analysisResults = results;
+                
+                // Calculate statistics
+                const stats = calculateStats(results);
+                
+                // Display results
+                displayResults(words.length, rankedWords.length, params, stats, results);
+                
+                document.getElementById('downloadBtn').disabled = false;
+                
+            } catch (error) {
+                errorDiv.textContent = 'Error analyzing text: ' + error.message;
+                errorDiv.style.display = 'block';
+                console.error(error);
+            }
+        }
+
+        function displayResults(totalWords, uniqueWords, params, stats, results) {
+            document.getElementById('results').style.display = 'block';
+            
+            // Display summary stats
+            document.getElementById('stats').innerHTML = `
+                <p><strong>Total words:</strong> ${totalWords.toLocaleString()}</p>
+                <p><strong>Unique words:</strong> ${uniqueWords.toLocaleString()}</p>
+                <p><strong>Zipf exponent (b):</strong> ${params.b.toFixed(4)}</p>
+                <p><strong>Zipf constant (a):</strong> ${params.a.toFixed(2)}</p>
+                <hr>
+                <p><strong>Mean residual:</strong> ${stats.mean}</p>
+                <p><strong>Std dev of residuals:</strong> ${stats.stdDev}</p>
+                <p><strong>Max positive residual:</strong> ${stats.maxResidual} (at rank ${stats.maxResidualRank})</p>
+                <p><strong>Max negative residual:</strong> ${stats.minResidual} (at rank ${stats.minResidualRank})</p>
+            `;
+            
+            // Display top 20 words in a simple format
+            const top20HTML = results.slice(0, 20).map(r => 
+                `<div style="margin: 5px 0;">
+                    <strong>${r.rank}. ${r.word}</strong> - 
+                    Freq: ${r.frequency}, 
+                    Predicted: ${r.predicted.toFixed(2)}, 
+                    Residual: ${r.residual.toFixed(2)}
+                </div>`
+            ).join('');
+            document.getElementById('topWords').innerHTML = top20HTML;
+            
+            // Display table (first 100 words)
+            const tableHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Word</th>
+                            <th>Frequency</th>
+                            <th>Predicted</th>
+                            <th>Residual</th>
+                            <th>% Error</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${results.slice(0, 100).map(r => `
+                            <tr>
+                                <td>${r.rank}</td>
+                                <td>${r.word}</td>
+                                <td>${r.frequency}</td>
+                                <td>${r.predicted.toFixed(2)}</td>
+                                <td>${r.residual.toFixed(2)}</td>
+                                <td>${r.pctError.toFixed(1)}%</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+            document.getElementById('tableContainer').innerHTML = tableHTML;
+        }
+
+        function downloadCSV() {
+            if (!analysisResults) return;
+            
+            // Create CSV content
+            const headers = ['rank', 'word', 'frequency', 'predicted', 'residual', 'abs_residual', 'pct_error'];
+            const csvContent = [
+                headers.join(','),
+                ...analysisResults.map(r => 
+                    `${r.rank},"${r.word}",${r.frequency},${r.predicted.toFixed(4)},${r.residual.toFixed(4)},${r.absResidual.toFixed(4)},${r.pctError.toFixed(2)}`
+                )
+            ].join('\n');
+            
+            // Create download
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'zipf_residuals.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+        }
+
+        function clearAll() {
+            document.getElementById('textInput').value = '';
+            document.getElementById('fileUpload').value = '';
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('error').style.display = 'none';
+            document.getElementById('downloadBtn').disabled = true;
+            analysisResults = null;
+        }
+
+        // Profile System Functions
+        function addBaselineText() {
+            const text = document.getElementById('baselineTextInput').value.trim();
+            const errorDiv = document.getElementById('baselineError');
+            const successDiv = document.getElementById('baselineSuccess');
+            
+            if (!text) {
+                errorDiv.textContent = 'Please enter or upload some text first.';
+                errorDiv.style.display = 'block';
+                successDiv.style.display = 'none';
+                return;
+            }
+            
+            const words = tokenize(text);
+            if (words.length < 50) {
+                errorDiv.textContent = 'Text is too short. Please provide at least 50 words.';
+                errorDiv.style.display = 'block';
+                successDiv.style.display = 'none';
+                return;
+            }
+            
+            baselineTexts.push(text);
+            document.getElementById('baselineTextInput').value = '';
+            document.getElementById('baselineFileUpload').value = '';
+            errorDiv.style.display = 'none';
+            successDiv.textContent = `Text added! Baseline now has ${baselineTexts.length} text(s).`;
+            successDiv.style.display = 'block';
+            
+            updateBaselineTextList();
+            document.getElementById('createBaselineBtn').disabled = baselineTexts.length === 0;
+        }
+
+        function updateBaselineTextList() {
+            const listDiv = document.getElementById('baselineTextList');
+            const header = document.getElementById('baselineTextsHeader');
+            if (header) {
+                header.textContent = `Baseline Texts (${baselineTexts.length})`;
+            }
+            
+            if (baselineTexts.length === 0) {
+                listDiv.innerHTML = '<p><em>No texts added yet.</em></p>';
+                return;
+            }
+            
+            listDiv.innerHTML = baselineTexts.map((text, index) => {
+                const words = tokenize(text);
+                return `
+                    <div style="margin: 10px 0; padding: 10px; background: #f5f5f5; border-radius: 4px;">
+                        <strong>Text ${index + 1}</strong> - ${words.length} words
+                        <button onclick="removeBaselineText(${index})" style="float: right; padding: 5px 10px; background: #f44336; color: white; border: none; border-radius: 3px; cursor: pointer;">Remove</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.removeBaselineText = function(index) {
+            baselineTexts.splice(index, 1);
+            updateBaselineTextList();
+            document.getElementById('createBaselineBtn').disabled = baselineTexts.length === 0;
+            if (baselineTexts.length === 0) {
+                baselineProfile = null;
+                document.getElementById('baselineProfileInfo').style.display = 'none';
+                updateCompareButton();
+            }
+        };
+
+        function createBaseline() {
+            if (baselineTexts.length === 0) {
+                document.getElementById('baselineError').textContent = 'Please add at least one text first.';
+                document.getElementById('baselineError').style.display = 'block';
+                return;
+            }
+            
+            try {
+                // Generate random word set if not already generated
+                if (!randomWordSet) {
+                    randomWordSet = generateRandomWordSet();
+                }
+                
+                // Create profiles for all texts
+                const profiles = createTextProfiles(baselineTexts, randomWordSet);
+                
+                // Create aggregate profile
+                baselineProfile = createAggregateProfile(profiles);
+                
+                // Display profile info
+                displayBaselineProfile(baselineProfile);
+                document.getElementById('baselineSuccess').textContent = 'Baseline profile created successfully!';
+                document.getElementById('baselineSuccess').style.display = 'block';
+                document.getElementById('baselineError').style.display = 'none';
+                
+                updateCompareButton();
+            } catch (error) {
+                document.getElementById('baselineError').textContent = 'Error creating baseline: ' + error.message;
+                document.getElementById('baselineError').style.display = 'block';
+                console.error(error);
+            }
+        }
+
+        function displayBaselineProfile(profile) {
+            const detailsDiv = document.getElementById('baselineProfileDetails');
+            const fullCorpus = profile.subProfiles.fullCorpus;
+            
+            // Handle both aggregate and individual profile structures
+            const richness = fullCorpus ? (fullCorpus.vocabulary.richness ?? fullCorpus.vocabulary.avgRichness) : null;
+            const wordLength = fullCorpus ? (fullCorpus.vocabulary.avgWordLength ?? fullCorpus.vocabulary.avgWordLength) : null;
+            const totalTexts = fullCorpus ? (fullCorpus.vocabulary.totalTexts ?? 1) : 0;
+            
+            detailsDiv.innerHTML = `
+                <p><strong>Random Word Set:</strong> ${profile.randomWordSet.length} words (fixed for this profile)</p>
+                <p><strong>Full Corpus Sub-Profile:</strong></p>
+                <ul>
+                    <li>Zipf b: ${fullCorpus ? fullCorpus.zipfParams.b.toFixed(4) : 'N/A'}</li>
+                    <li>Vocabulary Richness: ${richness !== null ? richness.toFixed(4) : 'N/A'}</li>
+                    <li>Mean Residual: ${fullCorpus ? fullCorpus.stats.meanResidual.toFixed(4) : 'N/A'}</li>
+                    ${totalTexts > 0 ? `<li>Based on ${totalTexts} text(s)</li>` : ''}
+                </ul>
+                <p><strong>Sub-Profiles:</strong> FullCorpus, ShortSwadesh, FullSwadesh, Random</p>
+            `;
+            document.getElementById('baselineProfileInfo').style.display = 'block';
+        }
+
+        function clearBaseline() {
+            baselineTexts = [];
+            baselineProfile = null;
+            randomWordSet = null;
+            document.getElementById('baselineTextInput').value = '';
+            document.getElementById('baselineFileUpload').value = '';
+            document.getElementById('baselineError').style.display = 'none';
+            document.getElementById('baselineSuccess').style.display = 'none';
+            document.getElementById('baselineProfileInfo').style.display = 'none';
+            updateBaselineTextList();
+            document.getElementById('createBaselineBtn').disabled = true;
+            updateCompareButton();
+        }
+
+        function createTest() {
+            const text = document.getElementById('testTextInput').value.trim();
+            const errorDiv = document.getElementById('testError');
+            
+            if (!text) {
+                errorDiv.textContent = 'Please enter or upload some text first.';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            const words = tokenize(text);
+            if (words.length < 50) {
+                errorDiv.textContent = 'Text is too short. Please provide at least 50 words.';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            try {
+                // Use the same random word set as baseline if it exists
+                if (!randomWordSet) {
+                    randomWordSet = generateRandomWordSet();
+                }
+                
+                testProfile = createTextProfile(text, randomWordSet);
+                displayTestProfile(testProfile);
+                errorDiv.style.display = 'none';
+                updateCompareButton();
+            } catch (error) {
+                errorDiv.textContent = 'Error creating test profile: ' + error.message;
+                errorDiv.style.display = 'block';
+                console.error(error);
+            }
+        }
+
+        function displayTestProfile(profile) {
+            const detailsDiv = document.getElementById('testProfileDetails');
+            const fullCorpus = profile.subProfiles.fullCorpus;
+            
+            // Handle both aggregate and individual profile structures
+            const richness = fullCorpus ? (fullCorpus.vocabulary.richness ?? fullCorpus.vocabulary.avgRichness) : null;
+            
+            detailsDiv.innerHTML = `
+                <p><strong>Full Corpus Sub-Profile:</strong></p>
+                <ul>
+                    <li>Zipf b: ${fullCorpus ? fullCorpus.zipfParams.b.toFixed(4) : 'N/A'}</li>
+                    <li>Vocabulary Richness: ${richness !== null ? richness.toFixed(4) : 'N/A'}</li>
+                    <li>Mean Residual: ${fullCorpus ? fullCorpus.stats.meanResidual.toFixed(4) : 'N/A'}</li>
+                </ul>
+                <p><strong>Sub-Profiles:</strong> FullCorpus, ShortSwadesh, FullSwadesh, Random</p>
+            `;
+            document.getElementById('testProfileInfo').style.display = 'block';
+        }
+
+        function clearTest() {
+            testProfile = null;
+            document.getElementById('testTextInput').value = '';
+            document.getElementById('testFileUpload').value = '';
+            document.getElementById('testError').style.display = 'none';
+            document.getElementById('testProfileInfo').style.display = 'none';
+            updateCompareButton();
+        }
+
+        function updateCompareButton() {
+            const compareBtn = document.getElementById('compareBtn');
+            compareBtn.disabled = !baselineProfile || !testProfile;
+        }
+
+        function compareProfilesHandler() {
+            if (!baselineProfile || !testProfile) {
+                document.getElementById('compareError').textContent = 'Please create both baseline and test profiles first.';
+                document.getElementById('compareError').style.display = 'block';
+                return;
+            }
+            
+            try {
+                const comparison = compareProfiles(testProfile, baselineProfile);
+                displayComparison(comparison);
+                document.getElementById('compareError').style.display = 'none';
+            } catch (error) {
+                document.getElementById('compareError').textContent = 'Error comparing profiles: ' + error.message;
+                document.getElementById('compareError').style.display = 'block';
+                console.error(error);
+            }
+        }
+
+        function displayComparison(comparison) {
+            const overallScore = parseFloat(comparison.overallSimilarity);
+            const overallDiv = document.getElementById('overallSimilarity');
+            
+            // Color code the similarity score (adjusted to match new interpretation thresholds)
+            let scoreClass = 'similarity-low';
+            if (overallScore >= 0.75) scoreClass = '';
+            else if (overallScore >= 0.55) scoreClass = 'similarity-medium';
+            
+            overallDiv.className = `similarity-score ${scoreClass}`;
+            overallDiv.textContent = `Similarity: ${(overallScore * 100).toFixed(2)}%`;
+            
+            document.getElementById('interpretation').textContent = comparison.interpretation;
+            
+            // Display sub-profile comparisons
+            const subProfileDiv = document.getElementById('subProfileComparisons');
+            const subProfileTypes = {
+                fullCorpus: 'Full Corpus',
+                shortSwadesh: 'Short Swadesh (100)',
+                fullSwadesh: 'Full Swadesh (207)',
+                random: 'Random (200 words)'
+            };
+            
+            subProfileDiv.innerHTML = Object.entries(subProfileTypes).map(([key, label]) => {
+                const subComp = comparison.subProfileComparisons[key];
+                if (!subComp) {
+                    return `
+                        <div class="sub-profile-box">
+                            <h4>${label}</h4>
+                            <p><em>Not enough data for comparison</em></p>
+                        </div>
+                    `;
+                }
+                
+                const score = parseFloat(subComp.overallSimilarity);
+                let subScoreClass = 'similarity-low';
+                if (score >= 0.75) subScoreClass = '';
+                else if (score >= 0.55) subScoreClass = 'similarity-medium';
+                
+                const curveAnalysis = subComp.curveAnalysis;
+                const curveAnalysisHTML = curveAnalysis ? `
+                    <p><strong>Curve Analysis:</strong></p>
+                    <ul style="margin: 5px 0; padding-left: 20px; font-size: 12px;">
+                        <li>K-S Test: Test ${curveAnalysis.kolmogorovSmirnov.test} vs Baseline ${curveAnalysis.kolmogorovSmirnov.baseline} (diff: ${curveAnalysis.kolmogorovSmirnov.diff})</li>
+                        <li>Smoothness: Test ${curveAnalysis.smoothness.test} vs Baseline ${curveAnalysis.smoothness.baseline} (diff: ${curveAnalysis.smoothness.diff})</li>
+                        <li>R²: Test ${curveAnalysis.rSquared.test} vs Baseline ${curveAnalysis.rSquared.baseline} (diff: ${curveAnalysis.rSquared.diff})</li>
+                    </ul>
+                ` : '';
+                
+                return `
+                    <div class="sub-profile-box">
+                        <h4>${label}</h4>
+                        <div class="similarity-score ${subScoreClass}" style="font-size: 20px;">
+                            ${(score * 100).toFixed(2)}%
+                        </div>
+                        <p><strong>Component Similarities:</strong></p>
+                        <ul style="margin: 5px 0; padding-left: 20px;">
+                            <li>Zipf: ${(parseFloat(subComp.componentSimilarities.zipf) * 100).toFixed(2)}%</li>
+                            <li>Vocabulary: ${(parseFloat(subComp.componentSimilarities.vocabulary) * 100).toFixed(2)}%</li>
+                            <li>Statistics: ${(parseFloat(subComp.componentSimilarities.statistics) * 100).toFixed(2)}%</li>
+                            <li>Residual Pattern: ${(parseFloat(subComp.componentSimilarities.residualPattern) * 100).toFixed(2)}%</li>
+                            ${subComp.componentSimilarities.curveAnalysis ? `<li>Curve Analysis: ${(parseFloat(subComp.componentSimilarities.curveAnalysis) * 100).toFixed(2)}%</li>` : ''}
+                        </ul>
+                        ${curveAnalysisHTML}
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('comparisonResults').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
