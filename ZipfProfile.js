@@ -1,6 +1,18 @@
-import { tokenize, countFrequencies, fitZipf, calculateResiduals, calculateStats, zipfFunction } from './ZipfAnalyzer.js';
+import {
+    tokenize,
+    countFrequencies,
+    fitZipf,
+    calculateResiduals,
+    calculateStats,
+    zipfFunction,
+} from './ZipfAnalyzer.js';
+import { ljungBox } from './LjungBoxTester.js';
 import { allPossibleWords } from './PossibleWords.js';
-import { swadesh100, swadesh207, filterToSwadesh } from './SwadeshList.js';
+import {
+    swadesh100,
+    swadesh207,
+    // filterToSwadesh,
+} from './SwadeshList.js';
 
 /**
  * Generates a random set of 200 words from the scrabble dictionary
@@ -248,6 +260,9 @@ const createSubProfile = words => {
     
     // R-squared: How well the data fits Zipf's law (power law fit quality)
     const rSquared = calculateRSquared(rankedWords, params, results);
+
+    // Ljung-Box test: Test for autocorrelation in residuals
+    const ljungBoxTest = ljungBox(results, 10);
     
     return {
         zipfParams: {
@@ -271,7 +286,10 @@ const createSubProfile = words => {
         curveAnalysis: {
             kolmogorovSmirnov: ksStatistic,
             smoothness: smoothness,
-            rSquared: rSquared
+            rSquared: rSquared,
+            ljungBox: ljungBoxTest.Q,
+            ljungBoxPValue: ljungBoxTest.pValue,
+            ljungBoxInterpretation: ljungBoxTest.interpretation,
         },
         topWords,
         residualPattern
@@ -322,6 +340,22 @@ export const createTextProfile = (text, randomWordSet = null) => {
         // Metadata
         timestamp: Date.now()
     };
+};
+
+/**
+ * Interprets Ljung-Box from Q and p-value (for aggregated profiles)
+ */
+const interpretLjungBoxFromValues = (Q, pValue) => {
+    if (Q === null || pValue === null) return 'Insufficient data';
+    if (pValue < 0.01) {
+        return 'Strong autocorrelation detected (p < 0.01) - highly patterned residuals';
+    } else if (pValue < 0.05) {
+        return 'Significant autocorrelation (p < 0.05) - patterned residuals';
+    } else if (pValue < 0.10) {
+        return 'Weak autocorrelation (p < 0.10) - some pattern in residuals';
+    } else {
+        return 'No significant autocorrelation (p > 0.10) - random residuals';
+    }
 };
 
 /**
@@ -414,6 +448,14 @@ const aggregateSubProfile = (subProfiles, weights) => {
         sum + (p.curveAnalysis?.smoothness ?? 0) * normalizedWeights[i], 0);
     const avgRSquared = validProfiles.reduce((sum, p, i) => 
         sum + (p.curveAnalysis?.rSquared ?? 0) * normalizedWeights[i], 0);
+
+    const avgLjungBox = validProfiles.reduce((sum, p, i) => 
+        sum + (p.curveAnalysis?.ljungBox ?? 0) * normalizedWeights[i], 0);
+    const avgLjungBoxPValue = validProfiles.reduce((sum, p, i) => 
+        sum + (p.curveAnalysis?.ljungBoxPValue ?? 1.0) * normalizedWeights[i], 0);
+
+    // For interpretation, take the most common one or generate new from average
+    const avgLjungBoxInterpretation = interpretLjungBoxFromValues(avgLjungBox, avgLjungBoxPValue);
     
     return {
         zipfParams: { a: avgA, b: avgB },
@@ -429,7 +471,10 @@ const aggregateSubProfile = (subProfiles, weights) => {
         curveAnalysis: {
             kolmogorovSmirnov: avgKS,
             smoothness: avgSmoothness,
-            rSquared: avgRSquared
+            rSquared: avgRSquared,
+            ljungBox: avgLjungBox,
+            ljungBoxPValue: avgLjungBoxPValue,
+            ljungBoxInterpretation: avgLjungBoxInterpretation,
         },
         topWords: aggregateTopWords,
         residualPattern: aggregateResidualPattern,
@@ -673,4 +718,3 @@ const interpretSimilarity = score => {
     if (score >= 0.25) return 'Different - likely different author';
     return 'Very different - almost certainly different author';
 };
-

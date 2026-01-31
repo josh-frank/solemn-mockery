@@ -305,6 +305,7 @@
 
     <script type="module">
         import { tokenize, countFrequencies, fitZipf, calculateResiduals, calculateStats } from './ZipfAnalyzer.js';
+        import { ljungBox } from './LjungBoxTester.js';
         import { createTextProfile, createTextProfiles, createAggregateProfile, compareProfiles, generateRandomWordSet } from './ZipfProfile.js';
 
         let analysisResults = null;
@@ -426,7 +427,9 @@
 
         function displayResults(totalWords, uniqueWords, params, stats, results) {
             document.getElementById('results').style.display = 'block';
-            
+                
+            const ljungBoxResult = ljungBox(results, 10);
+
             // Display summary stats
             document.getElementById('stats').innerHTML = `
                 <p><strong>Total words:</strong> ${totalWords.toLocaleString()}</p>
@@ -438,6 +441,10 @@
                 <p><strong>Std dev of residuals:</strong> ${stats.stdDev}</p>
                 <p><strong>Max positive residual:</strong> ${stats.maxResidual} (at rank ${stats.maxResidualRank})</p>
                 <p><strong>Max negative residual:</strong> ${stats.minResidual} (at rank ${stats.minResidualRank})</p>
+                <hr>
+                <p><strong>Ljung-Box Q-statistic:</strong> ${ljungBoxResult.Q !== null ? ljungBoxResult.Q.toFixed(4) : 'N/A'}</p>
+                <p><strong>p-value:</strong> ${ljungBoxResult.Q !== null ? ljungBoxResult.pValue.toFixed(4) : 'N/A'}</p>
+                <p><strong>Interpretation:</strong> ${ljungBoxResult.interpretation}</p>
             `;
             
             // Display top 20 words in a simple format
@@ -616,6 +623,7 @@
         function displayBaselineProfile(profile) {
             const detailsDiv = document.getElementById('baselineProfileDetails');
             const fullCorpus = profile.subProfiles.fullCorpus;
+            console.log(fullCorpus);
             
             // Handle both aggregate and individual profile structures
             const richness = fullCorpus ? (fullCorpus.vocabulary.richness ?? fullCorpus.vocabulary.avgRichness) : null;
@@ -629,7 +637,8 @@
                     <li>Zipf b: ${fullCorpus ? fullCorpus.zipfParams.b.toFixed(4) : 'N/A'}</li>
                     <li>Vocabulary Richness: ${richness !== null ? richness.toFixed(4) : 'N/A'}</li>
                     <li>Mean Residual: ${fullCorpus ? fullCorpus.stats.meanResidual.toFixed(4) : 'N/A'}</li>
-                    ${totalTexts > 0 ? `<li>Based on ${totalTexts} text(s)</li>` : ''}
+                    <li>Ljung-Box Q: ${fullCorpus?.curveAnalysis?.ljungBox !== undefined && fullCorpus.curveAnalysis.ljungBox !== null ? fullCorpus.curveAnalysis.ljungBox.toFixed(4) : 'N/A'}</li>
+                    <li>Ljung-Box p-value: ${fullCorpus?.curveAnalysis?.ljungBoxPValue !== undefined && fullCorpus.curveAnalysis.ljungBoxPValue !== null ? fullCorpus.curveAnalysis.ljungBoxPValue.toFixed(4) : 'N/A'}</li>                    ${totalTexts > 0 ? `<li>Based on ${totalTexts} text(s)</li>` : ''}
                 </ul>
                 <p><strong>Sub-Profiles:</strong> FullCorpus, ShortSwadesh, FullSwadesh, Random</p>
             `;
